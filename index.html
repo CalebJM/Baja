@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Expedition Live Map</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    html, body, #map { height: 100%; margin: 0; }
+    body { font-family: sans-serif; }
+    .popup-title { font-weight: bold; margin-bottom: 4px; }
+    .popup-time { font-size: 12px; opacity: .7; }
+  </style>
+</head>
+<body>
+  <div id="map" aria-label="Expedition live map"></div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const map = L.map('map').setView([69.55710, -71.92682], 4);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19,
+      attribution: 'Tiles &copy; Esri'
+    }).addTo(map);
+
+    const DATA_URL = 'https://script.google.com/macros/s/AKfycbzmV95a1SEK1r9dATI_yrJie4eSbqmrIDJRWe0IEFnZxv4AzAgq_EyA3Q4iNhUq1LkaUw/exec';
+    let markers = [];
+
+    async function loadData() {
+      try {
+        const response = await fetch(DATA_URL);
+        if (!response.ok) throw new Error(`Data request failed (${response.status})`);
+        const data = await response.json();
+        if (!Array.isArray(data)) throw new Error('Expected the data endpoint to return an array');
+
+        markers.forEach(marker => map.removeLayer(marker));
+        markers = data
+          .filter(point => Number.isFinite(Number(point.lat)) && Number.isFinite(Number(point.lon)))
+          .map(point => {
+            const content = document.createElement('div');
+            const title = document.createElement('div');
+            title.className = 'popup-title';
+            title.textContent = point.description ?? '';
+            const time = document.createElement('div');
+            time.className = 'popup-time';
+            time.textContent = point.timestamp ?? '';
+            content.append(title, time);
+            return L.marker([Number(point.lat), Number(point.lon)])
+              .addTo(map)
+              .bindPopup(content);
+          });
+      } catch (error) {
+        console.error('Map load error:', error);
+      }
+    }
+
+    loadData();
+    setInterval(loadData, 300000);
+  </script>
+</body>
+</html>
